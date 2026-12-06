@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
+	"github.com/appraisal-crm/inspect-service/internal/directory"
 	"github.com/appraisal-crm/inspect-service/internal/domain"
 	"github.com/appraisal-crm/inspect-service/internal/middleware"
 	"github.com/appraisal-crm/inspect-service/internal/service"
@@ -14,12 +16,17 @@ import (
 	"github.com/google/uuid"
 )
 
-type inspectionHandler struct {
-	svc service.InspectionService
+type inspectorDirectory interface {
+	ListInspectors(context.Context) ([]directory.Inspector, error)
 }
 
-func newInspectionHandler(svc service.InspectionService) *inspectionHandler {
-	return &inspectionHandler{svc: svc}
+type inspectionHandler struct {
+	svc       service.InspectionService
+	directory inspectorDirectory
+}
+
+func newInspectionHandler(svc service.InspectionService, directory inspectorDirectory) *inspectionHandler {
+	return &inspectionHandler{svc: svc, directory: directory}
 }
 
 // canAccess reports whether the caller may see or modify this inspection.
@@ -33,6 +40,23 @@ func canAccess(ctx context.Context, insp *domain.Inspection) bool {
 		return ok && insp.InspectorID != nil && *insp.InspectorID == uid
 	}
 	return false
+}
+
+// Inspectors godoc
+// @Summary List active inspectors eligible for assignment
+// @Tags inspections
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {array} directory.Inspector
+// @Failure 503 {object} errorResponse
+// @Router /inspectors [get]
+func (h *inspectionHandler) Inspectors(w http.ResponseWriter, r *http.Request) {
+	inspectors, err := h.directory.ListInspectors(r.Context())
+	if err != nil {
+		respondError(w, http.StatusServiceUnavailable, "inspector directory unavailable")
+		return
+	}
+	respondJSON(w, http.StatusOK, inspectors)
 }
 
 // List godoc
@@ -179,6 +203,20 @@ func (h *inspectionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !canAccess(r.Context(), insp) {
 		respondError(w, http.StatusForbidden, "forbidden")
 		return
+	}
+
+	if dto.InspectorID != nil {
+		inspectors, err := h.directory.ListInspectors(r.Context())
+		if err != nil {
+			respondError(w, http.StatusServiceUnavailable, "inspector directory unavailable")
+			return
+		}
+		if !slices.ContainsFunc(inspectors, func(inspector directory.Inspector) bool {
+			return inspector.ID == *dto.InspectorID
+		}) {
+			respondError(w, http.StatusUnprocessableEntity, "user is not an active inspector")
+			return
+		}
 	}
 
 	updated, err := h.svc.Update(r.Context(), id, service.UpdateInput{
