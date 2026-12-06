@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/appraisal-crm/inspect-service/internal/domain"
@@ -152,18 +153,64 @@ func (s *inspectionService) AddPhoto(ctx context.Context, id uuid.UUID, filename
 		return nil, err
 	}
 
-	photo := domain.Photo{
-		ID:           uuid.New(),
-		InspectionID: id,
-		S3Key:        key,
-		UploadedAt:   time.Now(),
+	return &PhotoResult{
+		Photo:     domain.Photo{ID: uuid.NewSHA1(id, []byte(key)), InspectionID: id, S3Key: key},
+		UploadURL: uploadURL,
+	}, nil
+}
+
+func (s *inspectionService) ConfirmPhoto(ctx context.Context, id uuid.UUID, key string) (*domain.Photo, error) {
+	if !strings.HasPrefix(key, "inspections/"+id.String()+"/") {
+		return nil, domain.ErrFileMissing
 	}
-	if err := s.repo.AddPhoto(ctx, &photo); err != nil {
-		slog.ErrorContext(ctx, "failed to add photo", "error", err, "inspection_id", id)
+	insp, err := s.GetByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	slog.InfoContext(ctx, "photo registered", "inspection_id", id, "photo_id", photo.ID)
-	return &PhotoResult{Photo: photo, UploadURL: uploadURL}, nil
+	for _, photo := range insp.Photos {
+		if photo.S3Key == key {
+			return &photo, nil
+		}
+	}
+	if insp.Status != domain.StatusScheduled {
+		return nil, domain.ErrInvalidStatus
+	}
+	exists, err := s.storage.Exists(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, domain.ErrFileMissing
+	}
+	photo := domain.Photo{ID: uuid.NewSHA1(id, []byte(key)), InspectionID: id, S3Key: key, UploadedAt: time.Now()}
+	if err := s.repo.AddPhoto(ctx, &photo); err != nil {
+		if errors.Is(err, repository.ErrConflict) {
+			return nil, domain.ErrInvalidStatus
+		}
+		return nil, err
+	}
+	return &photo, nil
+}
+
+func (s *inspectionService) PhotoDownload(ctx context.Context, id, photoID uuid.UUID) (string, error) {
+	insp, err := s.GetByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	for _, photo := range insp.Photos {
+		if photo.ID != photoID {
+			continue
+		}
+		exists, err := s.storage.Exists(ctx, photo.S3Key)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return "", domain.ErrNotFound
+		}
+		return s.storage.PresignDownload(ctx, photo.S3Key)
+	}
+	return "", domain.ErrNotFound
 }
 
 func (s *inspectionService) ListByInspectorID(ctx context.Context, inspectorID uuid.UUID) ([]*domain.Inspection, error) {
