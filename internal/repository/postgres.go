@@ -90,15 +90,15 @@ func (r *postgresRepository) listPhotos(ctx context.Context, inspectionID uuid.U
 }
 
 // Update sets inspector_id, notes and property_data. It never touches status —
-// status changes go through Complete only. Optimistic lock: updated_at must match.
+// status changes go through Complete only. Only the scheduled version read by the caller may change.
 func (r *postgresRepository) Update(ctx context.Context, insp *domain.Inspection, prevUpdatedAt time.Time) error {
 	query := `
 		UPDATE inspections
 		SET inspector_id = $1, notes = $2, property_data = $3, updated_at = $4
-		WHERE id = $5 AND updated_at = $6
+		WHERE id = $5 AND updated_at = $6 AND status = $7
 	`
 	tag, err := r.db.Exec(ctx, query,
-		insp.InspectorID, insp.Notes, insp.PropertyData, insp.UpdatedAt, insp.ID, prevUpdatedAt,
+		insp.InspectorID, insp.Notes, insp.PropertyData, insp.UpdatedAt, insp.ID, prevUpdatedAt, domain.StatusScheduled,
 	)
 	if err != nil {
 		return err

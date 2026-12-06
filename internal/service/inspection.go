@@ -66,6 +66,10 @@ func (s *inspectionService) Update(ctx context.Context, id uuid.UUID, in UpdateI
 		return nil, err
 	}
 
+	if insp.Status != domain.StatusScheduled {
+		return nil, domain.ErrInvalidStatus
+	}
+
 	// Patch only the fields the caller provided.
 	if in.InspectorID != nil {
 		insp.InspectorID = in.InspectorID
