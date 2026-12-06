@@ -159,11 +159,31 @@ func insertOutbox(ctx context.Context, tx pgx.Tx, event domain.EventEnvelope) er
 }
 
 func (r *postgresRepository) AddPhoto(ctx context.Context, photo *domain.Photo) error {
-	_, err := r.db.Exec(ctx, `
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var status domain.Status
+	if err := tx.QueryRow(ctx, "SELECT status FROM inspections WHERE id = $1 FOR UPDATE", photo.InspectionID).Scan(&status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if status != domain.StatusScheduled {
+		return ErrConflict
+	}
+	_, err = tx.Exec(ctx, `
 		INSERT INTO inspection_photos (id, inspection_id, s3_key, uploaded_at)
 		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (id) DO NOTHING
 	`, photo.ID, photo.InspectionID, photo.S3Key, photo.UploadedAt)
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (r *postgresRepository) ListByInspectorID(ctx context.Context, inspectorID uuid.UUID) ([]*domain.Inspection, error) {

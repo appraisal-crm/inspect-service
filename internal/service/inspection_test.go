@@ -46,7 +46,13 @@ func (m *mockRepo) ListAll(ctx context.Context, limit, offset int) ([]*domain.In
 // stubStorage satisfies storage.PhotoStorage without any I/O.
 type stubStorage struct{}
 
-func (stubStorage) KeyFor(id uuid.UUID, filename string) string { return "key/" + filename }
+func (stubStorage) KeyFor(id uuid.UUID, filename string) string {
+	return "inspections/" + id.String() + "/" + filename
+}
+func (stubStorage) Exists(context.Context, string) (bool, error) { return true, nil }
+func (stubStorage) PresignDownload(_ context.Context, key string) (string, error) {
+	return "https://download/" + key, nil
+}
 func (stubStorage) PresignUpload(_ context.Context, key string) (string, error) {
 	return "https://upload/" + key, nil
 }
@@ -204,10 +210,14 @@ func TestAddPhotoSuccess(t *testing.T) {
 	// Override AddPhoto to capture the stored key via a local closure repo.
 	capRepo := &captureRepo{mockRepo: repo, onAdd: func(p *domain.Photo) { savedKey = p.S3Key }}
 	svc := NewInspectionService(capRepo, stubStorage{})
-	res, err := svc.AddPhoto(context.Background(), uuid.New(), "roof.jpg")
+	id := uuid.New()
+	res, err := svc.AddPhoto(context.Background(), id, "roof.jpg")
 	require.NoError(t, err)
-	assert.Equal(t, "key/roof.jpg", savedKey)
-	assert.Equal(t, "https://upload/key/roof.jpg", res.UploadURL)
+	assert.Empty(t, savedKey)
+	_, err = svc.ConfirmPhoto(context.Background(), id, res.Photo.S3Key)
+	require.NoError(t, err)
+	assert.Equal(t, "inspections/"+id.String()+"/roof.jpg", savedKey)
+	assert.Equal(t, "https://upload/"+savedKey, res.UploadURL)
 }
 
 // captureRepo wraps mockRepo to observe AddPhoto without changing the shared mock.
