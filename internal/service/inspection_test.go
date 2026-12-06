@@ -153,6 +153,23 @@ func TestComplete(t *testing.T) {
 	}
 }
 
+func TestUpdateRejectsCompletedInspection(t *testing.T) {
+	id := uuid.New()
+	repo := &mockRepo{
+		getFn: func(context.Context, uuid.UUID) (*domain.Inspection, error) {
+			return &domain.Inspection{ID: id, Status: domain.StatusCompleted}, nil
+		},
+	}
+	svc := NewInspectionService(repo, stubStorage{})
+	notes := "changed notes"
+	inspector := uuid.New()
+
+	_, err := svc.Update(context.Background(), id, UpdateInput{
+		InspectorID: &inspector, Notes: &notes, PropertyData: json.RawMessage(`{"rooms":2}`),
+	})
+	require.ErrorIs(t, err, domain.ErrInvalidStatus)
+}
+
 func TestUpdateAppliesFields(t *testing.T) {
 	id := uuid.New()
 	newInspector := uuid.New()

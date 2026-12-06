@@ -153,7 +153,7 @@ func (h *inspectionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 // Update godoc
 // @Summary     Update inspection fields
-// @Description Inspector fills notes/property_data on their own inspection; assigning inspector_id is appraiser/admin only.
+// @Description Only scheduled inspections can be edited. Inspector fills notes/property_data on their own inspection; assigning inspector_id is appraiser/admin only.
 // @Tags        inspections
 // @Accept      json
 // @Produce     json
@@ -166,6 +166,7 @@ func (h *inspectionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 // @Failure     403 {object} errorResponse
 // @Failure     404 {object} errorResponse
 // @Failure     409 {object} errorResponse
+// @Failure     422 {object} errorResponse
 // @Failure     500 {object} errorResponse
 // @Router      /inspections/{id} [patch]
 func (h *inspectionHandler) Update(w http.ResponseWriter, r *http.Request) {
