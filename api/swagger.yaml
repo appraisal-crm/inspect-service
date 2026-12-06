@@ -1,5 +1,14 @@
 basePath: /
 definitions:
+  directory.Inspector:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      username:
+        type: string
+    type: object
   domain.Inspection:
     properties:
       completed_at:
@@ -344,6 +353,26 @@ paths:
       security:
       - BearerAuth: []
       summary: Register an inspection photo
+      tags:
+      - inspections
+  /inspectors:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/directory.Inspector'
+            type: array
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: List active inspectors eligible for assignment
       tags:
       - inspections
 securityDefinitions:

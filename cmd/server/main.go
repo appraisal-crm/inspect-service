@@ -26,6 +26,7 @@ import (
 	_ "github.com/appraisal-crm/inspect-service/api"
 	"github.com/appraisal-crm/inspect-service/config"
 	"github.com/appraisal-crm/inspect-service/internal/dedup"
+	"github.com/appraisal-crm/inspect-service/internal/directory"
 	"github.com/appraisal-crm/inspect-service/internal/handler"
 	"github.com/appraisal-crm/inspect-service/internal/kafka"
 	"github.com/appraisal-crm/inspect-service/internal/outbox"
@@ -77,7 +78,9 @@ func main() {
 	store := storage.NewStubStorage(cfg.S3Endpoint, cfg.S3Bucket)
 	repo := repository.NewPostgresRepository(db)
 	svc := service.NewInspectionService(repo, store)
-	router := handler.NewRouter(svc, jwks, strings.Split(cfg.AllowedOrigins, ","))
+	router := handler.NewRouter(svc, jwks, strings.Split(cfg.AllowedOrigins, ","), directory.NewKeycloak(
+		cfg.KeycloakURL, cfg.KeycloakRealm, cfg.DirectoryClientID, cfg.DirectoryClientSecret,
+	))
 
 	addr := fmt.Sprintf(":%s", cfg.ServerPort)
 	srv := &http.Server{

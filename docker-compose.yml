@@ -59,6 +59,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-appraisal}:${POSTGRES_PASSWORD:-appraisal}@postgres:5432/${POSTGRES_DB:-inspect_db}?sslmode=disable
       JWKS_URL: http://keycloak:8080/realms/appraisal/protocol/openid-connect/certs
+      KEYCLOAK_URL: http://keycloak:8080
+      DIRECTORY_CLIENT_SECRET: ${DIRECTORY_CLIENT_SECRET:-appraisal-local-directory}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
       KAFKA_BROKERS: kafka:9092
       KAFKA_CONSUMER_GROUP: inspect-service
