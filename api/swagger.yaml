@@ -67,6 +67,11 @@ definitions:
     required:
     - filename
     type: object
+  handler.confirmPhotoDTO:
+    properties:
+      s3_key:
+        type: string
+    type: object
   handler.errorResponse:
     properties:
       error:
@@ -82,6 +87,11 @@ definitions:
         type: integer
       page:
         type: integer
+    type: object
+  handler.photoDownloadResponse:
+    properties:
+      url:
+        type: string
     type: object
   handler.photoResponse:
     properties:
@@ -353,6 +363,63 @@ paths:
       security:
       - BearerAuth: []
       summary: Register an inspection photo
+      tags:
+      - inspections
+  /inspections/{id}/photos/{photoID}:
+    get:
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Photo ID
+        in: path
+        name: photoID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.photoDownloadResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a short-lived URL for an inspection photo
+      tags:
+      - inspections
+  /inspections/{id}/photos/confirm:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Inspection ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Uploaded object key
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.confirmPhotoDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Photo'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Attach a photo after verifying that its bytes were uploaded
       tags:
       - inspections
   /inspectors:

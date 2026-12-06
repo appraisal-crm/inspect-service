@@ -37,6 +37,8 @@ func NewRouter(svc service.InspectionService, jwks keyfunc.Keyfunc, allowedOrigi
 		r.With(middleware.RequireRoles("inspector", "appraiser", "admin")).Get("/inspections/{id}", ih.GetByID)
 		r.With(middleware.RequireRoles("inspector", "appraiser", "admin")).Patch("/inspections/{id}", ih.Update)
 		r.With(middleware.RequireRoles("inspector")).Post("/inspections/{id}/photos", ih.AddPhoto)
+		r.With(middleware.RequireRoles("inspector")).Post("/inspections/{id}/photos/confirm", ih.ConfirmPhoto)
+		r.With(middleware.RequireRoles("inspector", "appraiser", "admin")).Get("/inspections/{id}/photos/{photoID}", ih.PhotoDownload)
 		r.With(middleware.RequireRoles("inspector")).Post("/inspections/{id}/complete", ih.Complete)
 	})
 

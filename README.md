@@ -24,7 +24,7 @@ conventions, and `CLAUDE.md` for the full charter.
 - **Inspection state machine:** `scheduled → completed` only. Completion is the
   single event-producing transition, guarded by a CAS on `status = 'scheduled'`.
 - **Photos** live in S3 (Yandex Cloud); only the object key is stored. Uploads use a
-  presigned URL — `internal/storage` is a stub until the S3 SDK is wired.
+  presigned URL. The portal confirms the upload before saving the photo. The shared local Compose stack provides an S3-compatible store.
 - **Idempotency** — the consumer dedups by `event_id` in Redis (`SET NX EX`); a
   redelivered creation is also absorbed by the `request_id` UNIQUE constraint.
 - **Auth** — Keycloak JWT (JWKS). Inspectors are limited to inspections assigned to
