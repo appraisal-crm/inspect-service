@@ -18,6 +18,8 @@ type Config struct {
 	JWKSUrl               string
 	AllowedOrigins        string
 	S3Endpoint            string
+	S3PublicEndpoint      string
+	S3Region              string
 	S3Bucket              string
 	KafkaBrokers          string
 	OutboxPollInterval    time.Duration
@@ -43,7 +45,9 @@ func Load() *Config {
 		DatabaseURL:           dbURL,
 		JWKSUrl:               getEnv("JWKS_URL", "http://localhost:8180/realms/appraisal/protocol/openid-connect/certs"),
 		AllowedOrigins:        getEnv("ALLOWED_ORIGINS", "*"),
-		S3Endpoint:            getEnv("S3_ENDPOINT", "https://storage.yandexcloud.net"),
+		S3Endpoint:            getEnv("S3_ENDPOINT", "http://localhost:9000"),
+		S3PublicEndpoint:      getEnv("S3_PUBLIC_ENDPOINT", getEnv("S3_ENDPOINT", "http://localhost:9000")),
+		S3Region:              getEnv("S3_REGION", "us-east-1"),
 		S3Bucket:              getEnv("S3_BUCKET", "appraisal-inspections"),
 		KafkaBrokers:          getEnv("KAFKA_BROKERS", "localhost:9092"),
 		OutboxPollInterval:    getDurationEnv("OUTBOX_POLL_INTERVAL", time.Second),

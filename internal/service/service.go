@@ -16,7 +16,7 @@ type UpdateInput struct {
 	PropertyData json.RawMessage
 }
 
-// PhotoResult is returned when a photo slot is registered: the stored row plus
+// PhotoResult is returned when a photo slot is registered: the candidate photo plus
 // the URL the client uploads the image bytes to.
 type PhotoResult struct {
 	Photo     domain.Photo
@@ -32,8 +32,10 @@ type InspectionService interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Inspection, error)
 	Update(ctx context.Context, id uuid.UUID, in UpdateInput) (*domain.Inspection, error)
 	Complete(ctx context.Context, id uuid.UUID) (*domain.Inspection, error)
-	// AddPhoto registers a photo slot and returns a presigned upload URL.
+	// AddPhoto creates an upload slot. ConfirmPhoto saves the uploaded photo.
 	AddPhoto(ctx context.Context, id uuid.UUID, filename string) (*PhotoResult, error)
+	ConfirmPhoto(ctx context.Context, id uuid.UUID, key string) (*domain.Photo, error)
+	PhotoDownload(ctx context.Context, id, photoID uuid.UUID) (string, error)
 	ListByInspectorID(ctx context.Context, inspectorID uuid.UUID) ([]*domain.Inspection, error)
 	ListAll(ctx context.Context, limit, offset int) ([]*domain.Inspection, error)
 }

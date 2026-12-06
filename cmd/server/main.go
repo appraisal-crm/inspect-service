@@ -75,7 +75,11 @@ func main() {
 	slog.Info("connected to redis")
 
 	// Wire the dependency chain: repo + storage → service → router.
-	store := storage.NewStubStorage(cfg.S3Endpoint, cfg.S3Bucket)
+	store, err := storage.New(context.Background(), cfg.S3Endpoint, cfg.S3PublicEndpoint, cfg.S3Region, cfg.S3Bucket)
+	if err != nil {
+		slog.Error("failed to configure object storage", "error", err)
+		os.Exit(1)
+	}
 	repo := repository.NewPostgresRepository(db)
 	svc := service.NewInspectionService(repo, store)
 	router := handler.NewRouter(svc, jwks, strings.Split(cfg.AllowedOrigins, ","), directory.NewKeycloak(
